@@ -61,7 +61,7 @@ function getClientIp(req: express.Request): string {
 
 const app = express();
 app.set("trust proxy", 1);
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 // Body parser middleware with generous limits for screenshot / PDF image payloads
 app.use(express.json({ limit: "25mb" }));

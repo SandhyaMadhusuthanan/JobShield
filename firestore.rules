@@ -1,0 +1,544 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Admin access checked strictly against verified email or locked-down /admins registry
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'sandhyaamadhu711@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isCollegeUser() {
+      return isVerifiedUser() && (
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserRole() == 'college')
+      );
+    }
+
+    // Health-check test doc
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Locked-down admins registry (read own UID only or admin; zero client writes)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Locked-down backend allowlist mirror (admin point-get only, no client list or writes)
+    match /admin_allowlist/{allowId} {
+      allow get: if isValidId(allowId) && isAdmin();
+      allow list, create, update, delete: if false;
+    }
+
+    // 1. USERS (Strict owner PII isolation, immutable role after create, admin-only college approvals)
+    function isValidUser(data) {
+      return data.keys().hasAll(['id', 'role', 'name', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'role', 'name', 'email', 'organization', 'approvalStatus', 'approvalReason', 'reviewedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.role in ['candidate', 'employer', 'college'] &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('organization' in data) || (data.organization is string && data.organization.size() <= 160)) &&
+        (!('approvalStatus' in data) || data.approvalStatus in ['pending', 'approved', 'rejected', 'suspended']) &&
+        (!('approvalReason' in data) || (data.approvalReason is string && data.approvalReason.size() <= 300)) &&
+        (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 200)) &&
+        data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerifiedUser() && isOwner(userId) &&
+        isValidUser(incoming()) &&
+        incoming().id == userId &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || (
+          (!('approvalStatus' in incoming()) || incoming().approvalStatus == 'pending') &&
+          !('approvalReason' in incoming()) &&
+          !('reviewedBy' in incoming())
+        ));
+      allow update: if isValidId(userId) && isVerifiedUser() && (isOwner(userId) || isAdmin()) &&
+        isValidUser(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (
+          incoming().role == existing().role &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'organization', 'updatedAt'])
+        ));
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. REPORTS (Private per user; moderation updates & global list strictly admin-only)
+    function isValidReport(data) {
+      return data.keys().hasAll(['id', 'userId', 'channel', 'scamType', 'riskScore', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'channel', 'scamType', 'claimedCompany', 'riskScore', 'redactedSummary', 'moderationStatus', 'moderationNotes', 'moderatedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.channel in ['WhatsApp', 'Telegram', 'Email', 'SMS', 'LinkedIn', 'Instagram', 'Job Portal', 'Web'] &&
+        data.scamType is string && data.scamType.size() >= 1 && data.scamType.size() <= 120 &&
+        (!('claimedCompany' in data) || (data.claimedCompany is string && data.claimedCompany.size() <= 160)) &&
+        data.riskScore is number && data.riskScore >= 0 && data.riskScore <= 100 &&
+        (!('redactedSummary' in data) || (data.redactedSummary is string && data.redactedSummary.size() <= 2000)) &&
+        (!('moderationStatus' in data) || data.moderationStatus in ['pending_review', 'verified_scam', 'dismissed', 'archived']) &&
+        (!('moderationNotes' in data) || (data.moderationNotes is string && data.moderationNotes.size() <= 500)) &&
+        (!('moderatedBy' in data) || (data.moderatedBy is string && data.moderatedBy.size() <= 200)) &&
+        data.createdAt is timestamp;
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow create: if isValidId(reportId) && isVerifiedUser() &&
+        isValidReport(incoming()) &&
+        incoming().id == reportId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || (
+          (!('moderationStatus' in incoming()) || incoming().moderationStatus == 'pending_review') &&
+          !('moderationNotes' in incoming()) &&
+          !('moderatedBy' in incoming())
+        ));
+      allow update: if isValidId(reportId) && isAdmin() &&
+        isValidReport(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // 3. ENTITIES (Aggregate non-PII counts; admin watchlist controls strictly restricted to admins)
+    function isValidEntity(data) {
+      return data.keys().hasAll(['id', 'type', 'value', 'maskedPreview', 'reportCount', 'firstSeen', 'lastSeen']) &&
+        data.keys().hasOnly(['id', 'type', 'value', 'maskedPreview', 'reportCount', 'lastClaimedCompany', 'watchlistStatus', 'watchlistReason', 'updatedByAdmin', 'firstSeen', 'lastSeen']) &&
+        isValidId(data.id) &&
+        data.type in ['phone', 'email', 'domain', 'UPI', 'URL'] &&
+        data.value is string && data.value.size() >= 3 && data.value.size() <= 128 &&
+        data.maskedPreview is string && data.maskedPreview.size() >= 2 && data.maskedPreview.size() <= 120 &&
+        data.reportCount is number && data.reportCount >= 0 && data.reportCount <= 1000000 &&
+        (!('lastClaimedCompany' in data) || (data.lastClaimedCompany is string && data.lastClaimedCompany.size() <= 160)) &&
+        (!('watchlistStatus' in data) || data.watchlistStatus in ['monitored', 'blacklisted', 'cleared']) &&
+        (!('watchlistReason' in data) || (data.watchlistReason is string && data.watchlistReason.size() <= 300)) &&
+        (!('updatedByAdmin' in data) || (data.updatedByAdmin is string && data.updatedByAdmin.size() <= 200)) &&
+        data.firstSeen is timestamp &&
+        data.lastSeen is timestamp;
+    }
+
+    match /entities/{entityId} {
+      allow get: if isValidId(entityId);
+      allow list: if isAdmin();
+      allow create: if isValidId(entityId) && isVerifiedUser() &&
+        isValidEntity(incoming()) &&
+        incoming().id == entityId &&
+        incoming().firstSeen == request.time &&
+        incoming().lastSeen == request.time &&
+        (isAdmin() || (
+          incoming().reportCount == 1 &&
+          !('watchlistStatus' in incoming()) &&
+          !('watchlistReason' in incoming()) &&
+          !('updatedByAdmin' in incoming())
+        ));
+      allow update: if isValidId(entityId) && isVerifiedUser() &&
+        isValidEntity(incoming()) &&
+        (isAdmin() || (
+          incoming().id == existing().id &&
+          incoming().type == existing().type &&
+          incoming().value == existing().value &&
+          incoming().maskedPreview == existing().maskedPreview &&
+          incoming().firstSeen == existing().firstSeen &&
+          incoming().reportCount == existing().reportCount + 1 &&
+          incoming().lastSeen == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'lastSeen', 'lastClaimedCompany'])
+        ));
+      allow delete: if isValidId(entityId) && isAdmin();
+    }
+
+    // 4. REPORT_ENTITIES (Links a user's report to hashed entity)
+    function isValidReportEntity(data) {
+      return data.keys().hasAll(['id', 'reportId', 'entityId', 'userId', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'reportId', 'entityId', 'userId', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.reportId) &&
+        isValidId(data.entityId) &&
+        isValidId(data.userId) &&
+        data.createdAt is timestamp;
+    }
+
+    match /report_entities/{linkId} {
+      allow get: if isValidId(linkId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow create: if isValidId(linkId) && isVerifiedUser() &&
+        isValidReportEntity(incoming()) &&
+        incoming().id == linkId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/reports/$(incoming().reportId)) &&
+        existsAfter(/databases/$(database)/documents/entities/$(incoming().entityId));
+      allow update, delete: if isValidId(linkId) && isAdmin();
+    }
+
+    // 5. EMPLOYERS (Public directory profiles; verification & moderation guarded strictly for admin)
+    function isValidEmployer(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'companyName', 'officialWebsite', 'careersUrl', 'officialDomain', 'verifiedStatus', 'verificationMethod', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerUid', 'companyName', 'officialWebsite', 'careersUrl', 'officialDomain', 'industry', 'headquarters', 'verifiedStatus', 'verificationMethod', 'verificationToken', 'officialRecruitmentContact', 'antiFraudStatement', 'moderationReason', 'reviewedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerUid) &&
+        data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 160 &&
+        data.officialWebsite is string && data.officialWebsite.size() >= 4 && data.officialWebsite.size() <= 300 &&
+        data.careersUrl is string && data.careersUrl.size() >= 4 && data.careersUrl.size() <= 300 &&
+        data.officialDomain is string && data.officialDomain.size() >= 3 && data.officialDomain.size() <= 160 &&
+        data.verifiedStatus in ['pending', 'verified', 'manual_review', 'disputed', 'rejected', 'revoked'] &&
+        data.verificationMethod in ['dns_txt', 'domain_email', 'manual_mca_audit', 'pending'] &&
+        (!('industry' in data) || (data.industry is string && data.industry.size() <= 120)) &&
+        (!('headquarters' in data) || (data.headquarters is string && data.headquarters.size() <= 160)) &&
+        (!('verificationToken' in data) || (data.verificationToken is string && data.verificationToken.size() <= 128)) &&
+        (!('officialRecruitmentContact' in data) || (data.officialRecruitmentContact is string && data.officialRecruitmentContact.size() <= 120)) &&
+        (!('antiFraudStatement' in data) || (data.antiFraudStatement is string && data.antiFraudStatement.size() <= 500)) &&
+        (!('moderationReason' in data) || (data.moderationReason is string && data.moderationReason.size() <= 500)) &&
+        (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 200)) &&
+        data.createdAt is timestamp;
+    }
+
+    match /employers/{employerId} {
+      allow get, list: if true;
+      allow create: if isValidId(employerId) && isVerifiedUser() &&
+        isValidEmployer(incoming()) &&
+        incoming().id == employerId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || (
+          incoming().verifiedStatus == 'pending' &&
+          !('moderationReason' in incoming()) &&
+          !('reviewedBy' in incoming())
+        ));
+      allow update: if isValidId(employerId) && isVerifiedUser() &&
+        isValidEmployer(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (
+          existing().ownerUid == request.auth.uid &&
+          incoming().verifiedStatus == existing().verifiedStatus &&
+          incoming().verificationMethod == existing().verificationMethod &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['careersUrl', 'industry', 'headquarters', 'officialRecruitmentContact', 'antiFraudStatement', 'updatedAt'])
+        ));
+      allow delete: if isValidId(employerId) && isAdmin();
+    }
+
+    // 6. AUTHORIZED_DOMAINS
+    function isValidAuthorizedDomain(data) {
+      return data.keys().hasAll(['id', 'employerId', 'ownerUid', 'domain', 'verified', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'employerId', 'ownerUid', 'domain', 'verified', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.employerId) &&
+        isValidId(data.ownerUid) &&
+        data.domain is string && data.domain.size() >= 3 && data.domain.size() <= 160 &&
+        data.verified is bool &&
+        data.createdAt is timestamp;
+    }
+
+    match /authorized_domains/{domainId} {
+      allow get, list: if true;
+      allow create: if isValidId(domainId) && isVerifiedUser() &&
+        isValidAuthorizedDomain(incoming()) &&
+        incoming().id == domainId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/employers/$(incoming().employerId)) &&
+        get(/databases/$(database)/documents/employers/$(incoming().employerId)).data.ownerUid == request.auth.uid;
+      allow update, delete: if isValidId(domainId) && isAdmin();
+    }
+
+    // 7. AUTHORIZED_RECRUITERS (Contains email/phone PII -> owner employer or admin only)
+    function isValidAuthorizedRecruiter(data) {
+      return data.keys().hasAll(['id', 'employerId', 'ownerUid', 'name', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'employerId', 'ownerUid', 'name', 'email', 'phone', 'emailHash', 'phoneHash', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.employerId) &&
+        isValidId(data.ownerUid) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('emailHash' in data) || (data.emailHash is string && data.emailHash.size() <= 128)) &&
+        (!('phoneHash' in data) || (data.phoneHash is string && data.phoneHash.size() <= 128)) &&
+        data.createdAt is timestamp;
+    }
+
+    match /authorized_recruiters/{recruiterId} {
+      allow get: if isValidId(recruiterId) && isSignedIn() && (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow create: if isValidId(recruiterId) && isVerifiedUser() &&
+        isValidAuthorizedRecruiter(incoming()) &&
+        incoming().id == recruiterId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/employers/$(incoming().employerId)) &&
+        get(/databases/$(database)/documents/employers/$(incoming().employerId)).data.ownerUid == request.auth.uid;
+      allow update, delete: if isValidId(recruiterId) && isVerifiedUser() && (isAdmin() || existing().ownerUid == request.auth.uid);
+    }
+
+    // 8. JOB_LISTINGS (Public active requisitions; only employer owner creates)
+    function isValidJobListing(data) {
+      return data.keys().hasAll(['id', 'employerId', 'ownerUid', 'requisitionId', 'title', 'applyLink', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'employerId', 'ownerUid', 'requisitionId', 'title', 'department', 'location', 'applyLink', 'status', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.employerId) &&
+        isValidId(data.ownerUid) &&
+        data.requisitionId is string && data.requisitionId.size() >= 2 && data.requisitionId.size() <= 64 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        (!('department' in data) || (data.department is string && data.department.size() <= 120)) &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 120)) &&
+        data.applyLink is string && data.applyLink.size() >= 4 && data.applyLink.size() <= 300 &&
+        data.status in ['ACTIVE', 'CLOSED'] &&
+        data.createdAt is timestamp;
+    }
+
+    match /job_listings/{jobId} {
+      allow get, list: if true;
+      allow create: if isValidId(jobId) && isVerifiedUser() &&
+        isValidJobListing(incoming()) &&
+        incoming().id == jobId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/employers/$(incoming().employerId)) &&
+        get(/databases/$(database)/documents/employers/$(incoming().employerId)).data.ownerUid == request.auth.uid;
+      allow update: if isValidId(jobId) && isVerifiedUser() &&
+        isValidJobListing(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().employerId == existing().employerId &&
+        incoming().createdAt == existing().createdAt &&
+        (isAdmin() || (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'department', 'location', 'applyLink', 'status'])));
+      allow delete: if isValidId(jobId) && isVerifiedUser() && (isAdmin() || existing().ownerUid == request.auth.uid);
+    }
+
+    // 9. CAMPUS_OPPORTUNITIES (Strictly requires college role or admin)
+    function isValidCampusOpportunity(data) {
+      return data.keys().hasAll(['id', 'collegeId', 'employer', 'roleTitle', 'trustScore', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'collegeId', 'employer', 'roleTitle', 'recruiterEmail', 'trustScore', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.collegeId) &&
+        data.employer is string && data.employer.size() >= 2 && data.employer.size() <= 160 &&
+        data.roleTitle is string && data.roleTitle.size() >= 2 && data.roleTitle.size() <= 160 &&
+        (!('recruiterEmail' in data) || (data.recruiterEmail is string && data.recruiterEmail.size() <= 200)) &&
+        data.trustScore is number && data.trustScore >= 0 && data.trustScore <= 100 &&
+        data.status in ['approved', 'review', 'blocked'] &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        data.createdAt is timestamp;
+    }
+
+    match /campus_opportunities/{opportunityId} {
+      allow get: if isValidId(opportunityId) && isCollegeUser() && (isAdmin() || existing().collegeId == request.auth.uid);
+      allow list: if isCollegeUser() && (isAdmin() || existing().collegeId == request.auth.uid);
+      allow create: if isValidId(opportunityId) && isCollegeUser() &&
+        isValidCampusOpportunity(incoming()) &&
+        incoming().id == opportunityId &&
+        incoming().collegeId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(opportunityId) && isCollegeUser() &&
+        isValidCampusOpportunity(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().collegeId == existing().collegeId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (
+          existing().collegeId == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+        ));
+      allow delete: if isValidId(opportunityId) && isCollegeUser() && (isAdmin() || existing().collegeId == request.auth.uid);
+    }
+
+    // 10. EVIDENCE_CASES (Private per user with PII redaction enforced upstream)
+    function isValidEvidenceCase(data) {
+      return data.keys().hasAll(['id', 'userId', 'caseNumber', 'claimedCompany', 'redactedText', 'trustScore', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'caseNumber', 'claimedCompany', 'roleTitle', 'channel', 'files', 'redactedText', 'trustScore', 'upiOrAccount', 'amountDemanded', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.caseNumber is string && data.caseNumber.size() >= 4 && data.caseNumber.size() <= 64 &&
+        data.claimedCompany is string && data.claimedCompany.size() >= 1 && data.claimedCompany.size() <= 160 &&
+        (!('roleTitle' in data) || (data.roleTitle is string && data.roleTitle.size() <= 160)) &&
+        (!('channel' in data) || (data.channel is string && data.channel.size() <= 40)) &&
+        (!('files' in data) || (data.files is list && data.files.size() <= 5 && (data.files.size() == 0 || data.files[0] is string))) &&
+        data.redactedText is string && data.redactedText.size() <= 5000 &&
+        data.trustScore is number && data.trustScore >= 0 && data.trustScore <= 100 &&
+        (!('upiOrAccount' in data) || (data.upiOrAccount is string && data.upiOrAccount.size() <= 120)) &&
+        (!('amountDemanded' in data) || (data.amountDemanded is string && data.amountDemanded.size() <= 80)) &&
+        data.createdAt is timestamp;
+    }
+
+    match /evidence_cases/{caseId} {
+      allow get: if isValidId(caseId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow create: if isValidId(caseId) && isVerifiedUser() &&
+        isValidEvidenceCase(incoming()) &&
+        incoming().id == caseId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(caseId) && isVerifiedUser() &&
+        isValidEvidenceCase(incoming()) &&
+        (isAdmin() || existing().userId == request.auth.uid) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['redactedText', 'files', 'upiOrAccount', 'amountDemanded', 'roleTitle']);
+      allow delete: if isValidId(caseId) && isVerifiedUser() && (isAdmin() || existing().userId == request.auth.uid);
+    }
+
+    // 11. RESUMES (Private per user; strictly keyed by auth UID)
+    function isValidResume(data) {
+      return data.keys().hasAll(['userId', 'fullName', 'email', 'fileReference', 'consentDirectApply', 'consentShareVerifiedOnly', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'fullName', 'email', 'phone', 'titleOrDomain', 'fileReference', 'fileSize', 'consentDirectApply', 'consentShareVerifiedOnly', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('titleOrDomain' in data) || (data.titleOrDomain is string && data.titleOrDomain.size() <= 120)) &&
+        data.fileReference is string && data.fileReference.size() >= 2 && data.fileReference.size() <= 300 &&
+        (!('fileSize' in data) || (data.fileSize is string && data.fileSize.size() <= 40)) &&
+        data.consentDirectApply is bool &&
+        data.consentShareVerifiedOnly is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    match /resumes/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId) && isVerifiedUser() && isOwner(userId) &&
+        isValidResume(incoming()) &&
+        incoming().userId == userId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isVerifiedUser() && isOwner(userId);
+    }
+
+    // 12. APPLICATIONS (Strictly requires consentFlag == true)
+    function isValidApplication(data) {
+      return data.keys().hasAll(['id', 'userId', 'jobId', 'employerId', 'companyName', 'jobTitle', 'consentFlag', 'sentAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'jobId', 'employerId', 'companyName', 'jobTitle', 'trackingNumber', 'consentFlag', 'sentAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        isValidId(data.jobId) &&
+        isValidId(data.employerId) &&
+        data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 160 &&
+        data.jobTitle is string && data.jobTitle.size() >= 2 && data.jobTitle.size() <= 160 &&
+        (!('trackingNumber' in data) || (data.trackingNumber is string && data.trackingNumber.size() <= 64)) &&
+        data.consentFlag is bool &&
+        data.consentFlag == true &&
+        data.sentAt is timestamp;
+    }
+
+    match /applications/{applicationId} {
+      allow get: if isValidId(applicationId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow create: if isValidId(applicationId) && isVerifiedUser() &&
+        isValidApplication(incoming()) &&
+        incoming().id == applicationId &&
+        incoming().userId == request.auth.uid &&
+        incoming().sentAt == request.time;
+      allow update, delete: if isValidId(applicationId) && isAdmin();
+    }
+
+    // 13. DISPUTES (Company appeal / mistaken flag dispute path; resolution restricted to admin)
+    function isValidDispute(data) {
+      return data.keys().hasAll(['id', 'submittedByUid', 'companyName', 'domainOrEntity', 'contactEmail', 'reason', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'submittedByUid', 'companyName', 'domainOrEntity', 'contactEmail', 'reason', 'status', 'adminNotes', 'resolvedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.submittedByUid) &&
+        data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 160 &&
+        data.domainOrEntity is string && data.domainOrEntity.size() >= 2 && data.domainOrEntity.size() <= 160 &&
+        data.contactEmail is string && data.contactEmail.size() >= 3 && data.contactEmail.size() <= 200 &&
+        data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 1500 &&
+        data.status in ['submitted', 'under_review', 'resolved', 'rejected'] &&
+        (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 500)) &&
+        (!('resolvedBy' in data) || (data.resolvedBy is string && data.resolvedBy.size() <= 200)) &&
+        data.createdAt is timestamp;
+    }
+
+    match /disputes/{disputeId} {
+      allow get: if isValidId(disputeId) && (isAdmin() || (isSignedIn() && existing().submittedByUid == request.auth.uid));
+      allow list: if isSignedIn() && (isAdmin() || existing().submittedByUid == request.auth.uid);
+      allow create: if isValidId(disputeId) && isVerifiedUser() &&
+        isValidDispute(incoming()) &&
+        incoming().id == disputeId &&
+        incoming().submittedByUid == request.auth.uid &&
+        incoming().status == 'submitted' &&
+        !('adminNotes' in incoming()) &&
+        !('resolvedBy' in incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(disputeId) && isAdmin() &&
+        isValidDispute(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().submittedByUid == existing().submittedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(disputeId) && isAdmin();
+    }
+
+    // 14. ADMIN_AUDIT_LOGS (Strictly append-only & read-only for verified admins; never editable or deletable)
+    function isValidAdminAuditLog(data) {
+      return data.keys().hasAll(['id', 'adminUid', 'adminEmail', 'action', 'targetType', 'targetId', 'targetLabel', 'reason', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'adminUid', 'adminEmail', 'action', 'targetType', 'targetId', 'targetLabel', 'reason', 'previousValue', 'newValue', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.adminUid) &&
+        data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 200 &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+        data.targetType in ['employer', 'dispute', 'report', 'entity', 'college', 'system'] &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 160 &&
+        data.targetLabel is string && data.targetLabel.size() >= 1 && data.targetLabel.size() <= 200 &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 500 &&
+        (!('previousValue' in data) || (data.previousValue is string && data.previousValue.size() <= 200)) &&
+        (!('newValue' in data) || (data.newValue is string && data.newValue.size() <= 200)) &&
+        data.createdAt is timestamp;
+    }
+
+    match /admin_audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() &&
+        isValidAdminAuditLog(incoming()) &&
+        incoming().id == logId &&
+        incoming().adminUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

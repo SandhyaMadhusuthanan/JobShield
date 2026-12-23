@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem("jobshield_theme_mode_v1");
+          var root = document.documentElement;
+          root.classList.remove("dark", "light", "custom");
+          if (mode === "light") {
+            root.classList.add("light");
+            root.style.colorScheme = "light";
+          } else if (mode === "custom") {
+            var raw = localStorage.getItem("jobshield_custom_theme_v1");
+            var cfg = raw ? JSON.parse(raw) : {};
+            var bg = typeof cfg.bgColor === "string" ? cfg.bgColor : "#F8FAFC";
+            var card = typeof cfg.surfaceColor === "string" ? cfg.surfaceColor : "#FFFFFF";
+            var text = typeof cfg.textColor === "string" ? cfg.textColor : "#0F172A";
+            var primary = typeof cfg.primaryColor === "string" ? cfg.primaryColor : "#4338CA";
+            var hex = card.replace("#", "");
+            var lum = 0.5;
+            if (hex.length === 6) {
+              var r = parseInt(hex.slice(0, 2), 16) / 255;
+              var g = parseInt(hex.slice(2, 4), 16) / 255;
+              var b = parseInt(hex.slice(4, 6), 16) / 255;
+              lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            }
+            var isDark = lum < 0.35;
+            root.classList.add("custom");
+            if (isDark) root.classList.add("dark");
+            root.setAttribute("data-custom-base", isDark ? "dark" : "light");
+            root.style.colorScheme = isDark ? "dark" : "light";
+            root.style.setProperty("--bg-primary", bg);
+            root.style.setProperty("--bg-secondary", card);
+            root.style.setProperty("--bg-card", card);
+            root.style.setProperty("--text-primary", text);
+            root.style.setProperty("--primary-color", primary);
+            root.style.setProperty("--border-color", isDark ? "#334155" : "#E2E8F0");
+          } else {
+            root.classList.add("dark");
+            root.style.colorScheme = "dark";
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/jobshield-logo.svg" />
+    <title>JobShield — AI Employment Fraud Prevention & Verification Network</title>
+    <meta
+      name="description"
+      content="An AI-powered trust layer and verification network protecting job seekers from recruitment scams, fake recruiters, and employment fraud with actionable trust reports and relationship fingerprinting."
+    />
+    <meta property="og:title" content="JobShield — AI Employment Fraud Prevention & Verification Network" />
+    <meta
+      property="og:description"
+      content="An AI-powered trust layer and verification network protecting job seekers from recruitment scams, fake recruiters, and employment fraud."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

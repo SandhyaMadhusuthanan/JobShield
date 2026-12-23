@@ -1,0 +1,6 @@
+{
+  "name": "JobShield — AI Employment Fraud Prevention & Verification Network",
+  "description": "An AI-powered trust layer and verification network protecting job seekers from recruitment scams, fake recruiters, and employment fraud with actionable trust reports and relationship fingerprinting.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

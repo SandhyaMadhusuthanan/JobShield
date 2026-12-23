@@ -1,0 +1,317 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Registered JobShield user profile with role-based access (candidate, employer, college) and admin approval state for college accounts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["candidate", "employer", "college"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "organization": { "type": "string", "maxLength": 160 },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected", "suspended"] },
+        "approvalReason": { "type": "string", "maxLength": 300 },
+        "reviewedBy": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "role", "name", "email", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Private verification or scam analysis report belonging strictly to the submitting user or moderated by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["WhatsApp", "Telegram", "Email", "SMS", "LinkedIn", "Instagram", "Job Portal", "Web"] },
+        "scamType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "claimedCompany": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "riskScore": { "type": "number" },
+        "redactedSummary": { "type": "string", "maxLength": 2000 },
+        "moderationStatus": { "type": "string", "enum": ["pending_review", "verified_scam", "dismissed", "archived"] },
+        "moderationNotes": { "type": "string", "maxLength": 500 },
+        "moderatedBy": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "channel", "scamType", "riskScore", "createdAt"]
+    },
+    "Entity": {
+      "title": "Entity",
+      "description": "Normalized and hashed recruiter identifier with aggregate report count and admin watchlist state.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["phone", "email", "domain", "UPI", "URL"] },
+        "value": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "maskedPreview": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "reportCount": { "type": "number" },
+        "lastClaimedCompany": { "type": "string", "maxLength": 160 },
+        "watchlistStatus": { "type": "string", "enum": ["monitored", "blacklisted", "cleared"] },
+        "watchlistReason": { "type": "string", "maxLength": 300 },
+        "updatedByAdmin": { "type": "string", "maxLength": 200 },
+        "firstSeen": { "type": "string", "format": "date-time" },
+        "lastSeen": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "value", "maskedPreview", "reportCount", "firstSeen", "lastSeen"]
+    },
+    "ReportEntity": {
+      "title": "ReportEntity",
+      "description": "Join record linking a user report to a hashed entity identifier.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entityId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reportId", "entityId", "userId", "createdAt"]
+    },
+    "Employer": {
+      "title": "Employer",
+      "description": "Employer corporate registry profile with verification status, method, and admin moderation reason.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "officialWebsite": { "type": "string", "minLength": 4, "maxLength": 300 },
+        "careersUrl": { "type": "string", "minLength": 4, "maxLength": 300 },
+        "officialDomain": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "industry": { "type": "string", "maxLength": 120 },
+        "headquarters": { "type": "string", "maxLength": 160 },
+        "verifiedStatus": { "type": "string", "enum": ["pending", "verified", "manual_review", "disputed", "rejected", "revoked"] },
+        "verificationMethod": { "type": "string", "enum": ["dns_txt", "domain_email", "manual_mca_audit", "pending"] },
+        "verificationToken": { "type": "string", "maxLength": 128 },
+        "officialRecruitmentContact": { "type": "string", "maxLength": 120 },
+        "antiFraudStatement": { "type": "string", "maxLength": 500 },
+        "moderationReason": { "type": "string", "maxLength": 500 },
+        "reviewedBy": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "companyName", "officialWebsite", "careersUrl", "officialDomain", "verifiedStatus", "verificationMethod", "createdAt"]
+    },
+    "AuthorizedDomain": {
+      "title": "AuthorizedDomain",
+      "description": "Corporate email domain linked to an employer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "domain": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "employerId", "ownerUid", "domain", "verified", "createdAt"]
+    },
+    "AuthorizedRecruiter": {
+      "title": "AuthorizedRecruiter",
+      "description": "Authorized recruiter contact record scoped to an employer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "emailHash": { "type": "string", "maxLength": 128 },
+        "phoneHash": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "employerId", "ownerUid", "name", "email", "createdAt"]
+    },
+    "JobListing": {
+      "title": "JobListing",
+      "description": "Verified active job requisition published by an employer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requisitionId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "department": { "type": "string", "maxLength": 120 },
+        "location": { "type": "string", "maxLength": 120 },
+        "applyLink": { "type": "string", "minLength": 4, "maxLength": 300 },
+        "status": { "type": "string", "enum": ["ACTIVE", "CLOSED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "employerId", "ownerUid", "requisitionId", "title", "applyLink", "status", "createdAt"]
+    },
+    "CampusOpportunity": {
+      "title": "CampusOpportunity",
+      "description": "Placement-cell opportunity submission evaluated by JobShield trust score.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "collegeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employer": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "roleTitle": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "recruiterEmail": { "type": "string", "maxLength": 200 },
+        "trustScore": { "type": "number" },
+        "status": { "type": "string", "enum": ["approved", "review", "blocked"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "collegeId", "employer", "roleTitle", "trustScore", "status", "createdAt"]
+    },
+    "EvidenceCase": {
+      "title": "EvidenceCase",
+      "description": "Private redacted cybercrime evidence locker case owned by a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseNumber": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "claimedCompany": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "roleTitle": { "type": "string", "maxLength": 160 },
+        "channel": { "type": "string", "maxLength": 40 },
+        "files": { "type": "array" },
+        "redactedText": { "type": "string", "maxLength": 5000 },
+        "trustScore": { "type": "number" },
+        "upiOrAccount": { "type": "string", "maxLength": 120 },
+        "amountDemanded": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "caseNumber", "claimedCompany", "redactedText", "trustScore", "createdAt"]
+    },
+    "Resume": {
+      "title": "Resume",
+      "description": "Candidate pre-uploaded resume reference and explicit consent settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "titleOrDomain": { "type": "string", "maxLength": 120 },
+        "fileReference": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "fileSize": { "type": "string", "maxLength": 40 },
+        "consentDirectApply": { "type": "boolean" },
+        "consentShareVerifiedOnly": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "email", "fileReference", "consentDirectApply", "consentShareVerifiedOnly", "updatedAt"]
+    },
+    "Application": {
+      "title": "Application",
+      "description": "Direct job application submitted only with explicit candidate consent.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "jobTitle": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "trackingNumber": { "type": "string", "maxLength": 64 },
+        "consentFlag": { "type": "boolean" },
+        "sentAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "jobId", "employerId", "companyName", "jobTitle", "consentFlag", "sentAt"]
+    },
+    "Dispute": {
+      "title": "Dispute",
+      "description": "Appeal or dispute filed by a company flagged mistakenly for manual review.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "submittedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "domainOrEntity": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "contactEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "reason": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["submitted", "under_review", "resolved", "rejected"] },
+        "adminNotes": { "type": "string", "maxLength": 500 },
+        "resolvedBy": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "submittedByUid", "companyName", "domainOrEntity", "contactEmail", "reason", "status", "createdAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Append-only, immutable read-only audit trail of privileged admin moderation actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetType": { "type": "string", "enum": ["employer", "dispute", "report", "entity", "college", "system"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "targetLabel": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "previousValue": { "type": "string", "maxLength": 200 },
+        "newValue": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "adminUid", "adminEmail", "action", "targetType", "targetId", "targetLabel", "reason", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles keyed by Firebase Auth UID with role metadata and college approval state."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "User-submitted verification and scam reports."
+    },
+    "/entities/{entityId}": {
+      "schema": { "$ref": "#/entities/Entity" },
+      "description": "Aggregate entity lookup records keyed by normalized SHA-256 hash ID."
+    },
+    "/report_entities/{linkId}": {
+      "schema": { "$ref": "#/entities/ReportEntity" },
+      "description": "Links private reports to hashed entity records."
+    },
+    "/employers/{employerId}": {
+      "schema": { "$ref": "#/entities/Employer" },
+      "description": "Employer corporate profiles and verification state."
+    },
+    "/authorized_domains/{domainId}": {
+      "schema": { "$ref": "#/entities/AuthorizedDomain" },
+      "description": "Verified corporate domains authorized by employers."
+    },
+    "/authorized_recruiters/{recruiterId}": {
+      "schema": { "$ref": "#/entities/AuthorizedRecruiter" },
+      "description": "Authorized recruiters belonging to employers."
+    },
+    "/job_listings/{jobId}": {
+      "schema": { "$ref": "#/entities/JobListing" },
+      "description": "Approved job requisitions linked to verified employers."
+    },
+    "/campus_opportunities/{opportunityId}": {
+      "schema": { "$ref": "#/entities/CampusOpportunity" },
+      "description": "Placement cell incoming opportunities triaged by college accounts."
+    },
+    "/evidence_cases/{caseId}": {
+      "schema": { "$ref": "#/entities/EvidenceCase" },
+      "description": "Private redacted evidence cases saved by authenticated users."
+    },
+    "/resumes/{userId}": {
+      "schema": { "$ref": "#/entities/Resume" },
+      "description": "Candidate resume metadata and consent flags keyed by user ID."
+    },
+    "/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/Application" },
+      "description": "Candidate direct job applications gated by explicit consent."
+    },
+    "/disputes/{disputeId}": {
+      "schema": { "$ref": "#/entities/Dispute" },
+      "description": "Mistaken-flag dispute and verification appeal submissions."
+    },
+    "/admin_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Append-only immutable audit log of admin moderation actions."
+    }
+  }
+}

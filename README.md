@@ -4,7 +4,7 @@
  
 JobShield helps job seekers check a suspicious offer before they pay money or share personal documents. Submit a message, email, offer letter or screenshot to get a trust report with a risk score and next steps.
  
-**Live demo:** https://YOUR-APP.onrender.com
+**Live demo:** (https://jobshield-hl6y.onrender.com/)
 *(Hosted on a free instance, so the first visit can take about a minute.)*
  
 ## The problem

@@ -1,0 +1,595 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   JOBSHIELD GLOBAL DESIGN TOKEN SYSTEM
+   1. Light Theme (:root / html.light)
+   2. Dark Theme (html.dark)
+   3. Custom Theme (html.custom — dynamically set inline via ThemeContext)
+   ========================================================================== */
+
+:root {
+  /* Backgrounds & Surfaces (Light Spec) */
+  --bg-primary: #F8FAFC;
+  --bg-secondary: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #F1F5F9;
+  --bg-inset: #F8FAFC;
+
+  /* Typography (Light Spec) */
+  --text-primary: #0F172A;
+  --text-on-bg: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+
+  /* Borders & Dividers (Light Spec) */
+  --border-color: #E2E8F0;
+  --border-strong: #CBD5E1;
+
+  /* JobShield Brand Palette (Light Spec) */
+  --primary-color: #4338CA;
+  --primary-hover: #3730A3;
+  --primary-text: #4338CA;
+  --primary-soft: rgba(67, 56, 202, 0.08);
+  --primary-border: rgba(67, 56, 202, 0.25);
+  --button-text: #FFFFFF;
+  --logo-accent: #22D3EE;
+
+  --secondary-color: #7C3AED;
+  --secondary-soft: rgba(124, 58, 237, 0.08);
+  --secondary-border: rgba(124, 58, 237, 0.24);
+  --secondary-text: #6D28D9;
+
+  /* Secondary Buttons & Active Navigation (Light Spec) */
+  --secondary-btn-bg: #EEF2FF;
+  --secondary-btn-hover: #E0E7FF;
+  --secondary-btn-text: #3730A3;
+  --nav-active-bg: #EEF2FF;
+  --nav-active-text: #3730A3;
+  --nav-active-border: #C7D2FE;
+
+  /* Verification Accents */
+  --accent-color: #059669;
+  --accent-soft: rgba(5, 150, 105, 0.1);
+  --accent-border: rgba(5, 150, 105, 0.28);
+  --accent-text: #047857;
+
+  --cyan-color: #06B6D4;
+  --cyan-soft: rgba(6, 182, 212, 0.1);
+  --cyan-border: rgba(6, 182, 212, 0.28);
+  --cyan-text: #0E7490;
+
+  /* Semantic Status States */
+  --success-color: #059669;
+  --success-btn-bg: #047857;
+  --success-btn-text: #FFFFFF;
+  --success-bg: #ECFDF5;
+  --success-border: #A7F3D0;
+  --success-text: #047857;
+
+  --warning-color: #D97706;
+  --warning-btn-bg: #D97706;
+  --warning-btn-text: #0F172A;
+  --warning-bg: #FFFBEB;
+  --warning-border: #FDE68A;
+  --warning-text: #B45309;
+
+  --danger-color: #DC2626;
+  --danger-btn-bg: #DC2626;
+  --danger-btn-text: #FFFFFF;
+  --danger-bg: #FEF2F2;
+  --danger-border: #FECACA;
+  --danger-text: #B91C1C;
+
+  /* Inputs (Light Spec) */
+  --input-background: #FFFFFF;
+  --input-text: #0F172A;
+  --input-placeholder: #64748B;
+  --input-border: #CBD5E1;
+
+  /* Shadows */
+  --shadow-card: 0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
+  --shadow-elevated: 0 8px 24px -6px rgba(15, 23, 42, 0.09);
+  --shadow-modal: 0 24px 48px -12px rgba(15, 23, 42, 0.18);
+  --backdrop-overlay: rgba(15, 23, 42, 0.52);
+
+  /* Fonts */
+  --js-font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --js-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+html.dark {
+  /* Backgrounds & Surfaces (Dark Spec) */
+  --bg-primary: #080F1E;
+  --bg-secondary: #0F172A;
+  --bg-card: #172033;
+  --bg-elevated: #1E293B;
+  --bg-inset: #0F172A;
+
+  /* Typography (Dark Spec) */
+  --text-primary: #F8FAFC;
+  --text-on-bg: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+
+  /* Borders & Dividers (Dark Spec) */
+  --border-color: #334155;
+  --border-strong: #475569;
+
+  /* JobShield Brand Palette (Dark Spec) */
+  --primary-color: #6366F1;
+  --primary-hover: #818CF8;
+  --primary-text: #A5B4FC;
+  --primary-soft: rgba(99, 102, 241, 0.18);
+  --primary-border: rgba(129, 140, 248, 0.38);
+  --button-text: #FFFFFF;
+  --logo-accent: #22D3EE;
+
+  --secondary-color: #7C3AED;
+  --secondary-soft: rgba(124, 58, 237, 0.2);
+  --secondary-border: rgba(167, 139, 250, 0.36);
+  --secondary-text: #DDD6FE;
+
+  /* Secondary Buttons & Active Navigation (Dark Spec) */
+  --secondary-btn-bg: #312E81;
+  --secondary-btn-hover: #3730A3;
+  --secondary-btn-text: #C7D2FE;
+  --nav-active-bg: #312E81;
+  --nav-active-text: #C7D2FE;
+  --nav-active-border: rgba(129, 140, 248, 0.4);
+
+  /* Verification Accents */
+  --accent-color: #059669;
+  --accent-soft: rgba(5, 150, 105, 0.16);
+  --accent-border: rgba(16, 185, 129, 0.38);
+  --accent-text: #34D399;
+
+  --cyan-color: #06B6D4;
+  --cyan-soft: rgba(6, 182, 212, 0.16);
+  --cyan-border: rgba(34, 211, 238, 0.36);
+  --cyan-text: #22D3EE;
+
+  /* Semantic Status States */
+  --success-color: #059669;
+  --success-btn-bg: #047857;
+  --success-btn-text: #FFFFFF;
+  --success-bg: rgba(5, 150, 105, 0.15);
+  --success-border: rgba(16, 185, 129, 0.38);
+  --success-text: #6EE7B7;
+
+  --warning-color: #D97706;
+  --warning-btn-bg: #D97706;
+  --warning-btn-text: #0F172A;
+  --warning-bg: rgba(217, 119, 6, 0.16);
+  --warning-border: rgba(245, 158, 11, 0.38);
+  --warning-text: #FCD34D;
+
+  --danger-color: #DC2626;
+  --danger-btn-bg: #DC2626;
+  --danger-btn-text: #FFFFFF;
+  --danger-bg: rgba(220, 38, 38, 0.16);
+  --danger-border: rgba(248, 113, 113, 0.38);
+  --danger-text: #FCA5A5;
+
+  /* Inputs (Dark Spec) */
+  --input-background: #172033;
+  --input-text: #FFFFFF;
+  --input-placeholder: #94A3B8;
+  --input-border: #334155;
+
+  /* Shadows */
+  --shadow-card: 0 4px 16px -4px rgba(0, 0, 0, 0.45);
+  --shadow-elevated: 0 10px 28px -6px rgba(0, 0, 0, 0.55);
+  --shadow-modal: 0 24px 48px -12px rgba(0, 0, 0, 0.72);
+  --backdrop-overlay: rgba(2, 6, 23, 0.8);
+}
+
+@layer base {
+  html, body {
+    background-color: var(--bg-primary);
+    color: var(--text-on-bg, var(--text-primary));
+    font-family: var(--js-font-sans);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    transition: background-color 180ms ease, color 180ms ease;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--js-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  select option {
+    background-color: var(--bg-card);
+    color: var(--text-primary);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+}
+
+/* ==========================================================================
+   TAILWIND V4 UTILITIES (Supports hover:, group-hover:, focus: variants)
+   ========================================================================== */
+
+@utility js-border {
+  border-color: var(--border-color);
+}
+
+@utility js-divider {
+  border-color: var(--border-color);
+}
+
+@utility js-text-primary {
+  color: var(--text-primary);
+}
+
+@utility js-text-secondary {
+  color: var(--text-secondary);
+}
+
+@utility js-text-muted {
+  color: var(--text-muted);
+}
+
+@utility js-text-brand {
+  color: var(--primary-text);
+}
+
+@utility js-text-purple {
+  color: var(--secondary-text);
+}
+
+@utility js-text-accent {
+  color: var(--accent-text);
+}
+
+@utility js-text-cyan {
+  color: var(--cyan-text);
+}
+
+@utility js-text-success {
+  color: var(--success-text);
+}
+
+@utility js-text-warning {
+  color: var(--warning-text);
+}
+
+@utility js-text-danger {
+  color: var(--danger-text);
+}
+
+@utility animate-fadeIn {
+  animation: fadeIn 180ms ease-out;
+}
+
+/* ==========================================================================
+   SEMANTIC COMPONENT UTILITIES (Theme-Responsive Across Light / Dark / Custom)
+   ========================================================================== */
+
+.js-page {
+  background-color: var(--bg-primary);
+  color: var(--text-on-bg, var(--text-primary));
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.js-header {
+  background-color: color-mix(in srgb, var(--bg-secondary) 94%, transparent);
+  border-bottom: 1px solid var(--border-color);
+  backdrop-filter: blur(12px);
+}
+
+.js-footer {
+  background-color: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+  color: var(--text-muted);
+}
+
+.js-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
+}
+
+.js-card-secondary {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
+}
+
+.js-card-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-elevated);
+  color: var(--text-primary);
+}
+
+.js-surface-inset {
+  background-color: var(--bg-inset, var(--bg-primary));
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+/* Inputs & Controls */
+.js-input,
+.js-textarea,
+.js-select {
+  background-color: var(--input-background);
+  color: var(--input-text);
+  border: 1px solid var(--input-border);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.js-input::placeholder,
+.js-textarea::placeholder {
+  color: var(--input-placeholder);
+  opacity: 1;
+}
+
+.js-input:focus,
+.js-textarea:focus,
+.js-select:focus {
+  border-color: var(--primary-color);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+/* Buttons */
+.js-btn-primary {
+  background-color: var(--primary-color);
+  color: var(--button-text);
+  border: 1px solid transparent;
+  transition: background-color 150ms ease, transform 100ms ease, opacity 150ms ease;
+}
+.js-btn-primary:hover:not(:disabled) {
+  background-color: var(--primary-hover);
+}
+.js-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.js-btn-secondary {
+  background-color: var(--secondary-btn-bg);
+  color: var(--secondary-btn-text);
+  border: 1px solid var(--nav-active-border);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.js-btn-secondary:hover:not(:disabled) {
+  background-color: var(--secondary-btn-hover);
+}
+.js-btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.js-btn-neutral {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.js-btn-neutral:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+.js-btn-neutral:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.js-btn-ghost {
+  background-color: transparent;
+  color: var(--text-secondary);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.js-btn-ghost:hover:not(:disabled) {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.js-btn-success {
+  background-color: var(--success-btn-bg, var(--success-color));
+  color: var(--success-btn-text, #FFFFFF);
+  border: 1px solid transparent;
+  transition: filter 150ms ease, opacity 150ms ease;
+}
+.js-btn-success:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.js-btn-success:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.js-btn-warning {
+  background-color: var(--warning-btn-bg, var(--warning-color));
+  color: var(--warning-btn-text, #0F172A);
+  border: 1px solid transparent;
+  transition: filter 150ms ease, opacity 150ms ease;
+}
+.js-btn-warning:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.js-btn-warning:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.js-btn-danger {
+  background-color: var(--danger-btn-bg, var(--danger-color));
+  color: var(--danger-btn-text, #FFFFFF);
+  border: 1px solid transparent;
+  transition: filter 150ms ease, opacity 150ms ease;
+}
+.js-btn-danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.js-btn-danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Navigation Items */
+.js-nav-item {
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.js-nav-item:hover {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+}
+.js-nav-item-active {
+  background-color: var(--nav-active-bg);
+  color: var(--nav-active-text);
+  border: 1px solid var(--nav-active-border);
+  font-weight: 700;
+}
+
+/* Badges & Status Pills */
+.js-badge-primary {
+  background-color: var(--primary-soft);
+  color: var(--nav-active-text);
+  border: 1px solid var(--primary-border);
+}
+.js-badge-purple {
+  background-color: var(--secondary-soft);
+  color: var(--secondary-text);
+  border: 1px solid var(--secondary-border);
+}
+.js-badge-success {
+  background-color: var(--success-bg);
+  color: var(--success-text);
+  border: 1px solid var(--success-border);
+}
+.js-badge-warning {
+  background-color: var(--warning-bg);
+  color: var(--warning-text);
+  border: 1px solid var(--warning-border);
+}
+.js-badge-danger {
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-border);
+}
+.js-badge-cyan {
+  background-color: var(--cyan-soft);
+  color: var(--cyan-text);
+  border: 1px solid var(--cyan-border);
+}
+.js-badge-neutral {
+  background-color: var(--bg-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+}
+
+/* Alert & Callout Surfaces */
+.js-alert-primary {
+  background-color: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--text-primary);
+}
+.js-alert-purple {
+  background-color: var(--secondary-soft);
+  border: 1px solid var(--secondary-border);
+  color: var(--text-primary);
+}
+.js-alert-success {
+  background-color: var(--success-bg);
+  border: 1px solid var(--success-border);
+  color: var(--text-primary);
+}
+.js-alert-warning {
+  background-color: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  color: var(--text-primary);
+}
+.js-alert-danger {
+  background-color: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--text-primary);
+}
+.js-alert-cyan {
+  background-color: var(--cyan-soft);
+  border: 1px solid var(--cyan-border);
+  color: var(--text-primary);
+}
+
+/* Modals */
+.js-modal-backdrop {
+  background-color: var(--backdrop-overlay);
+  backdrop-filter: blur(8px);
+}
+.js-modal-panel {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-modal);
+  color: var(--text-primary);
+}
+.js-modal-header {
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+}
+.js-modal-footer {
+  background-color: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+}
+
+/* Tables */
+.js-table-head {
+  background-color: var(--bg-elevated);
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-color);
+}
+.js-table-row {
+  border-bottom: 1px solid var(--border-color);
+  transition: background-color 120ms ease;
+}
+.js-table-row:hover {
+  background-color: var(--bg-elevated);
+}
+
+/* Subtle Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-in {
+  animation: fadeIn 180ms ease-out;
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.9; }
+}
+.pulse-glow {
+  animation: pulseGlow 2.5s infinite;
+}
